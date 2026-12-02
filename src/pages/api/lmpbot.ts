@@ -2,20 +2,15 @@
  * /api/lmpbot
  *
  * Proxies LmpBot's own stats endpoint (LMPBOT_STATS_URL in consts.ts) so the
- * key never reaches the browser. Sends:
+ * key never reaches the browser. LMPBOT_API_KEY should be the bot's
+ * stats-only key (BOT_API_STATS_KEY on the bot side), not the main one.
  *
  *   GET <LMPBOT_STATS_URL>
  *   Authorization: Bearer <LMPBOT_API_KEY>
- *   X-API-Key: <LMPBOT_API_KEY>
+ *   -> {"uptimeSeconds": 93784, "uptime": "1d 2h 3m 4s", "serverCount": 3}
  *
- * The bot should answer with JSON like this (field names are flexible, see
- * `pick` below):
- *
- *   {
- *     "uptime": 123456,            // seconds since the bot started (or "startedAt": ISO/unix ms)
- *     "guilds": 42,                // server count (or "servers" / "serverCount" / "guildCount")
- *     "ping": 87                   // OPTIONAL: websocket ping in ms
- *   }
+ * The bot answers 503 until it's ready, which shows as offline here.
+ * Other field names still work as fallbacks (startedAt, uptimeMs, guilds...).
  *
  * Unreachable / non-2xx => reported as offline. Cached 30s per instance.
  */
@@ -57,7 +52,7 @@ export const GET: APIRoute = async () => {
     const checkedAt = Date.now();
     try {
       const res = await fetchWithTimeout(LMPBOT_STATS_URL, {
-        headers: { Authorization: `Bearer ${key}`, 'X-API-Key': key, Accept: 'application/json' },
+        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
       });
       if (!res.ok) {
         console.error(`[lmpbot] stats ${res.status}`);
@@ -75,13 +70,14 @@ export const GET: APIRoute = async () => {
         const n = num(started)!;
         startedAt = n < 1e12 ? n * 1000 : n; // unix seconds or ms
       } else {
-        const up = num(pick(d, ['uptime', 'uptimeSeconds', 'uptime_seconds', 'uptimeMs', 'uptime_ms']));
-        if (up !== null) {
-          // Heuristic: Discord.js `client.uptime` is ms. Anything over ~50 days
-          // in "seconds" is more likely ms.
-          const isMs = 'uptimeMs' in d || 'uptime_ms' in d || up > 50 * 86400;
-          startedAt = checkedAt - (isMs ? up : up * 1000);
-        }
+        // Explicit units first. A bare `uptime` may be a human string like
+        // "1d 2h 3m 4s" (num() rejects it) or a number of seconds.
+        const secs = num(pick(d, ['uptimeSeconds', 'uptime_seconds']));
+        const ms = num(pick(d, ['uptimeMs', 'uptime_ms']));
+        const bare = num(d?.uptime);
+        if (secs !== null) startedAt = checkedAt - secs * 1000;
+        else if (ms !== null) startedAt = checkedAt - ms;
+        else if (bare !== null) startedAt = checkedAt - bare * 1000;
       }
 
       return {
