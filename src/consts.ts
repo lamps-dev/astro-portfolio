@@ -68,7 +68,7 @@ export const HOME_CITY = 'Montpellier';
 export const TWITCH_USERNAME = 'lampyt';
 
 /** ListenBrainz user for "now playing" (/api/now-playing). No key needed. */
-export const LISTENBRAINZ_USERNAME = 'lampyt';
+export const LISTENBRAINZ_USERNAME = 'lampyts';
 
 /**
  * LmpBot stats endpoint (/api/lmpbot). The route calls this with
