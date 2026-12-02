@@ -45,6 +45,15 @@ function num(v: unknown): number | null {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 }
 
+/** First candidate that converts to a number (skips e.g. a `guilds` array). */
+function firstNum(obj: any, keys: string[]): number | null {
+  for (const k of keys) {
+    const n = num(pick(obj, [k]));
+    if (n !== null) return n;
+  }
+  return null;
+}
+
 export const GET: APIRoute = async () => {
   const body = await cached<BotStatus>('lmpbot', 30_000, async () => {
     const key = serverEnv('LMPBOT_API_KEY');
@@ -84,7 +93,7 @@ export const GET: APIRoute = async () => {
         ok: true,
         online: pick(d, ['online', 'ok']) !== false,
         startedAt,
-        servers: num(pick(d, ['guilds', 'servers', 'serverCount', 'server_count', 'guildCount', 'guild_count', 'guilds.length'])),
+        servers: firstNum(d, ['serverCount', 'server_count', 'guildCount', 'guild_count', 'guilds', 'servers', 'guilds.length', 'servers.length']),
         ping: num(pick(d, ['ping', 'wsPing', 'ws_ping', 'latency'])),
         checkedAt,
       };

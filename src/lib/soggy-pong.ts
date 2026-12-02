@@ -24,6 +24,8 @@ const BALL = 16;
 const TILT = 58; // deg
 const GRAVITY = 1500;
 const WIN_SCORE = 7;
+// Highest a ball can arrive at a paddle is ~157px (simulated over every
+// launch); the hit window (PADDLE * 2.2 = 189px) must stay above that.
 const PLAYER_D = HALF_L + 26;
 const BOT_D = -HALF_L - 26;
 
@@ -227,6 +229,8 @@ export function openSoggyPong() {
   play.addEventListener('click', () => {
     intro.remove();
     stopGame = startGame(overlay, close);
+    // The focused button just vanished; keep focus inside the dialog.
+    closeBtn.focus();
   });
 }
 
@@ -353,6 +357,7 @@ function startGame(overlay: HTMLElement, close: () => void): () => void {
     quit.addEventListener('click', close);
     again.addEventListener('click', () => {
       end.remove();
+      overlay.querySelector<HTMLButtonElement>('.sp-close')?.focus();
       s.pScore = s.bScore = 0;
       psEl.textContent = bsEl.textContent = '0';
       s.over = false;
@@ -382,6 +387,9 @@ function startGame(overlay: HTMLElement, close: () => void): () => void {
     }
   };
   const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+  // A key released in another window never sends keyup here; drop held keys.
+  const onBlur = () => keys.clear();
+  window.addEventListener('blur', onBlur);
   overlay.addEventListener('pointermove', onPointer);
   overlay.addEventListener('pointerdown', onPointer);
   document.addEventListener('keydown', onKeyDown);
@@ -453,7 +461,7 @@ function startGame(overlay: HTMLElement, close: () => void): () => void {
         const px = hitter === 'player' ? s.px : s.bx;
         const pv = hitter === 'player' ? s.pvx : s.bvx;
         const reach = PADDLE / 2 + BALL / 2 + 6;
-        if (s.bounced && Math.abs(s.x - px) <= reach && s.h < PADDLE * 1.6) {
+        if (s.bounced && Math.abs(s.x - px) <= reach && s.h < PADDLE * 2.2) {
           s.rally++;
           const speed = Math.min(1150, 560 + s.rally * 28) * (hitter === 'bot' ? 0.97 : 1);
           // Off-centre hits angle the ball, paddle motion adds english.
@@ -498,5 +506,6 @@ function startGame(overlay: HTMLElement, close: () => void): () => void {
     window.removeEventListener('resize', fit);
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
   };
 }

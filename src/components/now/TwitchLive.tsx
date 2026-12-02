@@ -26,7 +26,7 @@ export default function TwitchLive() {
         <span className="lw-who">twitch</span>
         <span className="lw-right tw-badge">
           <span className={`lw-dot ${live ? 'pulse' : ''}`} />
-          {data === null ? '...' : live ? t('LIVE') : t('offline')}
+          {data === null ? '...' : !ok ? '?' : live ? t('LIVE') : t('offline')}
         </span>
       </div>
 

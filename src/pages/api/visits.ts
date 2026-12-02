@@ -26,9 +26,16 @@ const ABACUS_KEY = 'visits';
 export type Visits = { ok: true; count: number } | { ok: false; error: string };
 
 function redis() {
-  const url = serverEnv('KV_REST_API_URL') ?? serverEnv('UPSTASH_REDIS_REST_URL');
-  const token = serverEnv('KV_REST_API_TOKEN') ?? serverEnv('UPSTASH_REDIS_REST_TOKEN');
-  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+  // Take a complete URL/token pair, never mix the two naming schemes.
+  for (const [u, t] of [
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+  ]) {
+    const url = serverEnv(u);
+    const token = serverEnv(t);
+    if (url && token) return { url: url.replace(/\/$/, ''), token };
+  }
+  return null;
 }
 
 async function count(hit: boolean): Promise<Visits> {

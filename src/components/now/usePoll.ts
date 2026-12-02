@@ -10,15 +10,20 @@ export function usePoll<T>(url: string, intervalMs: number): T | null | 'error' 
   useEffect(() => {
     let cancelled = false;
     let timer: number | undefined;
+    let latest = 0;
 
     const load = async () => {
+      // Only the newest request may write, so a slow older poll can't
+      // overwrite a fresher answer.
+      const id = ++latest;
+      const current = () => !cancelled && id === latest;
       try {
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as T;
-        if (!cancelled) setData(json);
+        if (current()) setData(json);
       } catch {
-        if (!cancelled) setData((prev) => (prev && prev !== 'error' ? prev : 'error'));
+        if (current()) setData((prev) => (prev && prev !== 'error' ? prev : 'error'));
       }
     };
     const schedule = () => {

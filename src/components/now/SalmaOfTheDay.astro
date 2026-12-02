@@ -143,4 +143,25 @@ const first = pics[0];
   }
 
   document.addEventListener('astro:page-load', initSalma);
+
+  // Flip to the new pic at Montpellier midnight even if /now stays open.
+  // Bound once; it re-queries the DOM, so it's a no-op on other pages.
+  interface SalmaWindow extends Window { __salmaClock?: boolean }
+  const sw = window as SalmaWindow;
+  if (!sw.__salmaClock) {
+    sw.__salmaClock = true;
+    let lastDay = dayIndex('Europe/Paris');
+    const check = () => {
+      const el = document.querySelector<HTMLElement>('.salma[data-salma]');
+      const today = dayIndex(el?.dataset.tz || 'Europe/Paris');
+      if (today !== lastDay) {
+        lastDay = today;
+        initSalma();
+      }
+    };
+    window.setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+  }
 </script>

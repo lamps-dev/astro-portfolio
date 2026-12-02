@@ -70,8 +70,11 @@ export default function LocalTime() {
   if (now) {
     const here = new Date(now.toLocaleString('en-US'));
     const there = new Date(now.toLocaleString('en-US', { timeZone: HOME_TIMEZONE }));
-    const h = Math.round((there.getTime() - here.getTime()) / 36e5 * 2) / 2;
-    diff = h === 0 ? t('same time as you') : t('{h}h from you', { h: (h > 0 ? '+' : '') + h });
+    // Minutes, rounded to 15 so odd zones like Kathmandu (+5:45) stay exact.
+    const mins = Math.round((there.getTime() - here.getTime()) / 6e4 / 15) * 15;
+    const abs = Math.abs(mins);
+    const span = `${Math.floor(abs / 60)}h${abs % 60 ? String(abs % 60).padStart(2, '0') : ''}`;
+    diff = mins === 0 ? t('same time as you') : t('{h} from you', { h: (mins > 0 ? '+' : '-') + span });
   }
 
   return (

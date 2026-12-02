@@ -54,6 +54,8 @@ export default function SubCounter() {
     prev.current = real;
 
     if (before === null) {
+      let frame = 0;
+      let brrrTimer = 0;
       if (prefersReducedMotion()) setShown(real);
       else {
         const start = performance.now();
@@ -61,13 +63,17 @@ export default function SubCounter() {
         const step = (ts: number) => {
           const p = Math.min(1, (ts - start) / dur);
           setShown(Math.round(real * (1 - Math.pow(1 - p, 3))));
-          if (p < 1) requestAnimationFrame(step);
+          if (p < 1) frame = requestAnimationFrame(step);
         };
-        requestAnimationFrame(step);
+        frame = requestAnimationFrame(step);
       }
       const m = milestoneFor(real);
-      if (m !== null && real - m < 10) window.setTimeout(() => setBrrr((n) => n + 1), 1500);
-      return;
+      if (m !== null && real - m < 10) brrrTimer = window.setTimeout(() => setBrrr((n) => n + 1), 1500);
+      // A newer count (or unmount) stops the count-up so it can't land on a stale number.
+      return () => {
+        cancelAnimationFrame(frame);
+        window.clearTimeout(brrrTimer);
+      };
     }
 
     setShown(real);

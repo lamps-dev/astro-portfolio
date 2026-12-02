@@ -48,12 +48,20 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
-/** fetch with a timeout so a hung upstream never eats the function's budget. */
-export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 6000) {
+/**
+ * fetch with a timeout so a hung upstream never eats the function's budget.
+ * The deadline covers the body too: it's buffered before the timer clears
+ * (these APIs return a few hundred bytes), so a server that sends headers
+ * and then stalls can't hang the caller's `res.json()` / `res.text()`.
+ */
+export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 6000): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    const nullBody = [101, 204, 205, 304].includes(res.status);
+    const body = nullBody ? null : await res.arrayBuffer();
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
   } finally {
     clearTimeout(timer);
   }

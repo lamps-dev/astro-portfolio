@@ -116,11 +116,12 @@ const langs = Object.keys(LANGUAGES);
     ],
     onChange: function (prefs) {
       // Turning Functional off stops the site from remembering your theme,
-      // language and cached translations.
+      // language, cursor cat and cached translations.
       if (!prefs.functional) {
         try {
           localStorage.removeItem('theme');
           localStorage.removeItem('lang');
+          localStorage.removeItem('oneko');
           Object.keys(localStorage).forEach(function (k) { if (k.indexOf(cachePrefix) === 0) localStorage.removeItem(k); });
         } catch (e) {}
       }
