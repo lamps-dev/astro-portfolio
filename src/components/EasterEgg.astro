@@ -1,0 +1,38 @@
+---
+/*
+ * Site-wide easter egg: type + - + - + (one after another, anywhere that
+ * isn't a text field) and soggy cat shows up for a game of ping pong.
+ * The game code lives in src/lib/soggy-pong.ts and is only downloaded
+ * when the sequence is typed.
+ */
+---
+
+<script>
+  const SEQUENCE = ['+', '-', '+', '-', '+'];
+
+  interface EggWindow extends Window {
+    __soggyEggBound?: boolean;
+  }
+  const w = window as EggWindow;
+
+  if (!w.__soggyEggBound) {
+    w.__soggyEggBound = true;
+    let pos = 0;
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // Shift alone (needed for "+" on many layouts) shouldn't break the streak.
+      if (e.key === 'Shift') return;
+
+      if (e.key === SEQUENCE[pos]) pos++;
+      else pos = e.key === SEQUENCE[0] ? 1 : 0;
+
+      if (pos === SEQUENCE.length) {
+        pos = 0;
+        import('../lib/soggy-pong').then((m) => m.openSoggyPong());
+      }
+    });
+  }
+</script>

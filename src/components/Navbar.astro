@@ -2,6 +2,7 @@
 import { Icon } from 'astro-icon/components';
 import { NAV_LINKS, SITE_TITLE } from '../consts';
 import ThemeToggle from './ThemeToggle.astro';
+import OnekoToggle from './OnekoToggle.astro';
 import LanguagePicker from './LanguagePicker.astro';
 
 const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
@@ -25,6 +26,7 @@ const isActive = (href: string) => {
 
     <div class="trailing">
       <LanguagePicker />
+      <OnekoToggle />
       <ThemeToggle />
       <button
         type="button"
