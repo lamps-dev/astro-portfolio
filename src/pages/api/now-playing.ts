@@ -1,15 +1,21 @@
 /*
  * /api/now-playing
  *
- * Latest Last.fm scrobble for LASTFM_USERNAME. The API key (LASTFM_API_KEY)
- * stays server-side. Get one free at https://www.last.fm/api/account/create.
- * Cached 20s per instance.
+ * What Lamp is listening to, from ListenBrainz (https://listenbrainz.org).
+ * Free, open source, no API key needed. Checks "playing now" first, then
+ * falls back to the most recent listen. Cover art comes from the Cover Art
+ * Archive when ListenBrainz has matched the track to a MusicBrainz release.
+ *
+ * LISTENBRAINZ_TOKEN is OPTIONAL: reads work without it, a token just gets a
+ * higher rate limit. Cached 20s per instance.
  */
 import type { APIRoute } from 'astro';
-import { LASTFM_USERNAME } from '../../consts';
+import { LISTENBRAINZ_USERNAME } from '../../consts';
 import { cached, fetchWithTimeout, json, serverEnv } from '../../lib/server-cache';
 
 export const prerender = false;
+
+const API = 'https://api.listenbrainz.org/1';
 
 export type NowPlaying =
   | {
@@ -20,45 +26,63 @@ export type NowPlaying =
       album: string | null;
       art: string | null;
       url: string | null;
-      /** Unix ms of the scrobble; null while it's playing right now. */
+      /** Unix ms of the listen; null while it's playing right now. */
       playedAt: number | null;
       profile: string;
     }
   | { ok: true; playing: false; track: null; profile: string }
   | { ok: false; error: string };
 
+type Listen = {
+  listened_at?: number;
+  track_metadata?: {
+    track_name?: string;
+    artist_name?: string;
+    release_name?: string;
+    additional_info?: Record<string, any>;
+    mbid_mapping?: { release_mbid?: string; recording_mbid?: string; caa_release_mbid?: string; caa_id?: number };
+  };
+};
+
+async function lb(path: string): Promise<Listen | null> {
+  const token = serverEnv('LISTENBRAINZ_TOKEN');
+  const res = await fetchWithTimeout(`${API}${path}`, {
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Token ${token}` } : {}) },
+  });
+  if (!res.ok) throw new Error(`listenbrainz ${res.status}`);
+  const j: any = await res.json();
+  return j?.payload?.listens?.[0] ?? null;
+}
+
 export const GET: APIRoute = async () => {
   const body = await cached<NowPlaying>('now-playing', 20_000, async () => {
-    const key = serverEnv('LASTFM_API_KEY');
-    if (!key) return { ok: false, error: 'missing LASTFM_API_KEY' };
-    const profile = `https://www.last.fm/user/${encodeURIComponent(LASTFM_USERNAME)}`;
+    const user = encodeURIComponent(LISTENBRAINZ_USERNAME);
+    const profile = `https://listenbrainz.org/user/${user}/`;
     try {
-      const url = new URL('https://ws.audioscrobbler.com/2.0/');
-      url.search = new URLSearchParams({
-        method: 'user.getrecenttracks',
-        user: LASTFM_USERNAME,
-        api_key: key,
-        format: 'json',
-        limit: '1',
-      }).toString();
-      const res = await fetchWithTimeout(url.toString());
-      if (!res.ok) return { ok: false, error: `last.fm ${res.status}` };
-      const j: any = await res.json();
-      const t = j?.recenttracks?.track;
-      const track = Array.isArray(t) ? t[0] : t;
-      if (!track) return { ok: true, playing: false, track: null, profile };
-      const images: any[] = Array.isArray(track.image) ? track.image : [];
-      const art = images.at(-1)?.['#text'] || null;
+      const now = await lb(`/user/${user}/playing-now`);
+      const listen = now ?? (await lb(`/user/${user}/listens?count=1`));
+      const m = listen?.track_metadata;
+      if (!m?.track_name) return { ok: true, playing: false, track: null, profile };
+
+      const info = m.additional_info ?? {};
+      const map = m.mbid_mapping ?? {};
+      const releaseMbid = map.caa_release_mbid ?? map.release_mbid ?? info.release_mbid ?? null;
+      const recordingMbid = map.recording_mbid ?? info.recording_mbid ?? null;
+      // Playing-now entries carry no mbid_mapping yet; for those, link the
+      // track out to wherever it's playing if the player told us.
+      const url = recordingMbid
+        ? `https://musicbrainz.org/recording/${recordingMbid}`
+        : (info.origin_url as string | undefined) ?? null;
+
       return {
         ok: true,
-        playing: track['@attr']?.nowplaying === 'true',
-        track: track.name,
-        artist: track.artist?.['#text'] ?? track.artist?.name ?? '',
-        album: track.album?.['#text'] || null,
-        // Last.fm's "no art" placeholder star isn't worth showing.
-        art: art && !art.includes('2a96cbd8b46e442fc41c2b86b821562f') ? art : null,
-        url: track.url ?? null,
-        playedAt: track.date?.uts ? Number(track.date.uts) * 1000 : null,
+        playing: !!now,
+        track: m.track_name,
+        artist: m.artist_name ?? '',
+        album: m.release_name || null,
+        art: releaseMbid ? `https://coverartarchive.org/release/${releaseMbid}/front-250` : null,
+        url,
+        playedAt: !now && listen?.listened_at ? listen.listened_at * 1000 : null,
         profile,
       };
     } catch {

@@ -1,5 +1,5 @@
 /*
- * Now playing / last scrobbled track, from /api/now-playing (Last.fm).
+ * Now playing / last scrobbled track, from /api/now-playing (ListenBrainz).
  */
 import { useEffect, useState } from 'react';
 import type { NowPlaying as NowPlayingData } from '../../pages/api/now-playing';

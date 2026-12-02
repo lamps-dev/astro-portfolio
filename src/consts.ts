@@ -67,8 +67,8 @@ export const HOME_CITY = 'Montpellier';
 /** Twitch login for the live badge (/api/twitch). */
 export const TWITCH_USERNAME = 'lampyt';
 
-/** Last.fm user for "now playing" (/api/now-playing). Needs LASTFM_API_KEY. */
-export const LASTFM_USERNAME = 'lampyt';
+/** ListenBrainz user for "now playing" (/api/now-playing). No key needed. */
+export const LISTENBRAINZ_USERNAME = 'lampyt';
 
 /**
  * LmpBot stats endpoint (/api/lmpbot). The route calls this with
