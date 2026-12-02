@@ -4,6 +4,12 @@ import SectionHeading from '../components/SectionHeading.astro';
 import DiscordPresence from '../components/DiscordPresence.tsx';
 import CodingActivity from '../components/CodingActivity.tsx';
 import NowWatching from '../components/NowWatching.tsx';
+import LocalTime from '../components/now/LocalTime.tsx';
+import NowPlaying from '../components/now/NowPlaying.tsx';
+import TwitchLive from '../components/now/TwitchLive.tsx';
+import BotStatus from '../components/now/BotStatus.tsx';
+import SubCounter from '../components/now/SubCounter.tsx';
+import SalmaOfTheDay from '../components/now/SalmaOfTheDay.astro';
 import { Icon } from 'astro-icon/components';
 import { now } from '../data/now';
 
@@ -29,9 +35,21 @@ const elsewhere = [
 
   <SectionHeading level="h3" eyebrow="live">Right now</SectionHeading>
   <div class="widgets">
+    <LocalTime client:load />
+    <TwitchLive client:load />
+    <NowPlaying client:load />
     <DiscordPresence client:load />
     <CodingActivity client:load />
     <NowWatching client:load />
+  </div>
+
+  <SectionHeading level="h3" eyebrow="stats">Numbers &amp; cats</SectionHeading>
+  <div class="widgets widgets-stats">
+    <SalmaOfTheDay />
+    <div class="stack">
+      <SubCounter client:visible />
+      <BotStatus client:visible />
+    </div>
   </div>
 
   <div class="lists">
@@ -105,6 +123,20 @@ const elsewhere = [
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 0.75rem;
     margin-bottom: 2rem;
+  }
+  .widgets-stats {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  @media (min-width: 640px) {
+    .widgets-stats {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .stack {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
   }
 
   .lists {

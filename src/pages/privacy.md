@@ -42,6 +42,10 @@ Two third parties may process your data in limited ways:
 - **Cloudflare**: used as a reverse proxy and CDN for most services. Cloudflare may see traffic, IP addresses, and request metadata as part of routing and DDoS protection. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) for details.
 - **Google Tag Manager**: used *sometimes* on certain pages for basic analytics. When active, it may set cookies and collect usage data. See [Google's privacy policy](https://policies.google.com/privacy) for details.
 
+The /now page also shows album art for whatever I'm listening to, loaded straight from **Last.fm**'s image servers, so they see your IP address when it loads. See [Last.fm's privacy policy](https://www.last.fm/legal/privacy).
+
+The visitor counter on the homepage only stores a single total number, nothing about you. Your browser's session storage remembers you were already counted this visit so refreshing doesn't count you twice, and it's gone when you close the tab.
+
 That's it for the websites. LmpBot uses a few more, listed in [section 10](#10-lmpbot-discord-bot).
 
 ## 4. How long we keep it

@@ -57,3 +57,26 @@ export const NAV_LINKS = [
  * the blog post explaining the move once it exists.
  */
 export const SUNSET_POST_URL = '/blog/portfolio-sunset';
+
+/* ---- /now page live widgets ---- */
+
+/** Timezone + label for the "local time" widget on /now. */
+export const HOME_TIMEZONE = 'Europe/Paris';
+export const HOME_CITY = 'Montpellier';
+
+/** Twitch login for the live badge (/api/twitch). */
+export const TWITCH_USERNAME = 'lampyt';
+
+/** Last.fm user for "now playing" (/api/now-playing). Needs LASTFM_API_KEY. */
+export const LASTFM_USERNAME = 'lampyt';
+
+/**
+ * LmpBot stats endpoint (/api/lmpbot). The route calls this with
+ * `Authorization: Bearer $LMPBOT_API_KEY`. See the comment at the top of
+ * src/pages/api/lmpbot.ts for the response shape it expects.
+ */
+export const LMPBOT_STATS_URL = 'https://lmpbot-api.sillycat.cloud/stats';
+
+/** Sub-count milestones start here and then go every MILESTONE_STEP. */
+export const SUB_MILESTONE_START = 300;
+export const SUB_MILESTONE_STEP = 100;

@@ -1,0 +1,271 @@
+---
+/*
+ * Oneko toggle: a little pixel cat that chases your cursor around the site.
+ * Off by default. The choice is remembered in localStorage only when the
+ * Functional consent category is on (same rule as the theme toggle).
+ *
+ * Cat logic + sprite adapted from oneko.js by adryd325 (MIT):
+ * https://github.com/adryd325/oneko.js
+ */
+---
+
+<button
+  id="oneko-toggle"
+  class="oneko-toggle"
+  type="button"
+  aria-pressed="false"
+  aria-label="Toggle cursor cat (oneko)"
+  title="oneko"
+  data-i18n-attr="aria-label"
+>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z" />
+    <path d="M8 14v.5" />
+    <path d="M16 14v.5" />
+    <path d="M11.25 16.25h1.5L12 17l-.75-.75Z" />
+  </svg>
+</button>
+
+<style>
+  .oneko-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+  .oneko-toggle:hover {
+    background-color: var(--color-border);
+    color: var(--color-text);
+    transform: scale(1.05);
+  }
+  .oneko-toggle:active {
+    transform: scale(0.95);
+  }
+  .oneko-toggle[aria-pressed='true'] {
+    color: var(--color-accent);
+    border-color: color-mix(in oklab, var(--color-accent) 60%, var(--color-border));
+    background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+  }
+  @media (max-width: 640px) {
+    .oneko-toggle {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+  }
+</style>
+
+<script>
+  type Sprite = [number, number][];
+  const SPRITES: Record<string, Sprite> = {
+    idle: [[-3, -3]],
+    alert: [[-7, -3]],
+    scratchSelf: [[-5, 0], [-6, 0], [-7, 0]],
+    scratchWallN: [[0, 0], [0, -1]],
+    scratchWallS: [[-7, -1], [-6, -2]],
+    scratchWallE: [[-2, -2], [-2, -3]],
+    scratchWallW: [[-4, 0], [-4, -1]],
+    tired: [[-3, -2]],
+    sleeping: [[-2, 0], [-2, -1]],
+    N: [[-1, -2], [-1, -3]],
+    NE: [[0, -2], [0, -3]],
+    E: [[-3, 0], [-3, -1]],
+    SE: [[-5, -1], [-5, -2]],
+    S: [[-6, -3], [-7, -2]],
+    SW: [[-5, -3], [-6, -1]],
+    W: [[-4, -2], [-4, -3]],
+    NW: [[-1, 0], [-1, -1]],
+  };
+  const SPEED = 10;
+  const STORAGE_KEY = 'oneko';
+
+  type NekoState = {
+    el: HTMLDivElement;
+    x: number;
+    y: number;
+    mouseX: number;
+    mouseY: number;
+    frame: number;
+    idleTime: number;
+    idleAnim: string | null;
+    idleFrame: number;
+    raf: number;
+    last: number;
+    onMove: (e: PointerEvent) => void;
+  };
+
+  interface OnekoWindow extends Window {
+    __oneko?: NekoState | null;
+  }
+  const w = window as OnekoWindow;
+
+  function canStore(): boolean {
+    const f = (window as any).__functionalConsent;
+    return typeof f === 'function' ? f() : true;
+  }
+  function savedOn(): boolean {
+    try { return canStore() && localStorage.getItem(STORAGE_KEY) === 'on'; } catch { return false; }
+  }
+  function save(on: boolean) {
+    try {
+      if (on && canStore()) localStorage.setItem(STORAGE_KEY, 'on');
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+  }
+
+  function setSprite(n: NekoState, name: string, frame: number) {
+    const s = SPRITES[name][frame % SPRITES[name].length];
+    n.el.style.backgroundPosition = `${s[0] * 32}px ${s[1] * 32}px`;
+  }
+
+  function resetIdle(n: NekoState) {
+    n.idleAnim = null;
+    n.idleFrame = 0;
+  }
+
+  function idle(n: NekoState) {
+    n.idleTime += 1;
+    if (n.idleTime > 10 && Math.floor(Math.random() * 200) === 0 && n.idleAnim == null) {
+      const options = ['sleeping', 'scratchSelf'];
+      if (n.x < 32) options.push('scratchWallW');
+      if (n.y < 32) options.push('scratchWallN');
+      if (n.x > window.innerWidth - 32) options.push('scratchWallE');
+      if (n.y > window.innerHeight - 32) options.push('scratchWallS');
+      n.idleAnim = options[Math.floor(Math.random() * options.length)];
+    }
+    switch (n.idleAnim) {
+      case 'sleeping':
+        if (n.idleFrame < 8) {
+          setSprite(n, 'tired', 0);
+          break;
+        }
+        setSprite(n, 'sleeping', Math.floor(n.idleFrame / 4));
+        if (n.idleFrame > 192) resetIdle(n);
+        break;
+      case 'scratchWallN':
+      case 'scratchWallS':
+      case 'scratchWallE':
+      case 'scratchWallW':
+      case 'scratchSelf':
+        setSprite(n, n.idleAnim, n.idleFrame);
+        if (n.idleFrame > 9) resetIdle(n);
+        break;
+      default:
+        setSprite(n, 'idle', 0);
+        return;
+    }
+    n.idleFrame += 1;
+  }
+
+  function frame(n: NekoState) {
+    n.frame += 1;
+    const dx = n.x - n.mouseX;
+    const dy = n.y - n.mouseY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < SPEED || dist < 48) {
+      idle(n);
+      return;
+    }
+    n.idleAnim = null;
+    n.idleFrame = 0;
+
+    if (n.idleTime > 1) {
+      setSprite(n, 'alert', 0);
+      n.idleTime = Math.min(n.idleTime, 7) - 1;
+      return;
+    }
+
+    let dir = '';
+    dir += dy / dist > 0.5 ? 'N' : '';
+    dir += dy / dist < -0.5 ? 'S' : '';
+    dir += dx / dist > 0.5 ? 'W' : '';
+    dir += dx / dist < -0.5 ? 'E' : '';
+    setSprite(n, dir || 'idle', n.frame);
+
+    n.x -= (dx / dist) * SPEED;
+    n.y -= (dy / dist) * SPEED;
+    n.x = Math.min(Math.max(16, n.x), window.innerWidth - 16);
+    n.y = Math.min(Math.max(16, n.y), window.innerHeight - 16);
+    n.el.style.left = `${n.x - 16}px`;
+    n.el.style.top = `${n.y - 16}px`;
+  }
+
+  function start() {
+    if (w.__oneko) return;
+    const el = document.createElement('div');
+    el.id = 'oneko';
+    el.setAttribute('aria-hidden', 'true');
+    Object.assign(el.style, {
+      width: '32px',
+      height: '32px',
+      position: 'fixed',
+      pointerEvents: 'none',
+      imageRendering: 'pixelated',
+      backgroundImage: 'url(/oneko/oneko.gif)',
+      left: '16px',
+      top: '16px',
+      zIndex: '2147483646',
+    } as CSSStyleDeclaration);
+    // Appended to <html>, not <body>, so it survives ClientRouter page swaps.
+    document.documentElement.appendChild(el);
+
+    const n: NekoState = {
+      el, x: 32, y: 32, mouseX: 0, mouseY: 0,
+      frame: 0, idleTime: 0, idleAnim: null, idleFrame: 0, raf: 0, last: 0,
+      onMove: (e) => { n.mouseX = e.clientX; n.mouseY = e.clientY; },
+    };
+    document.addEventListener('pointermove', n.onMove, { passive: true });
+    document.addEventListener('pointerdown', n.onMove, { passive: true });
+
+    const loop = (ts: number) => {
+      if (!w.__oneko) return;
+      if (!n.last) n.last = ts;
+      if (ts - n.last > 100) {
+        n.last = ts;
+        frame(n);
+      }
+      n.raf = requestAnimationFrame(loop);
+    };
+    n.raf = requestAnimationFrame(loop);
+    w.__oneko = n;
+  }
+
+  function stop() {
+    const n = w.__oneko;
+    if (!n) return;
+    cancelAnimationFrame(n.raf);
+    document.removeEventListener('pointermove', n.onMove);
+    document.removeEventListener('pointerdown', n.onMove);
+    n.el.remove();
+    w.__oneko = null;
+  }
+
+  function syncButton() {
+    document.getElementById('oneko-toggle')?.setAttribute('aria-pressed', String(!!w.__oneko));
+  }
+
+  function initOneko() {
+    if (savedOn()) start();
+    syncButton();
+    const btn = document.getElementById('oneko-toggle');
+    if (!btn || btn.dataset.bound === 'true') return;
+    btn.dataset.bound = 'true';
+    btn.addEventListener('click', () => {
+      if (w.__oneko) stop();
+      else start();
+      save(!!w.__oneko);
+      syncButton();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initOneko);
+</script>

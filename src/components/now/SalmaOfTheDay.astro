@@ -1,0 +1,146 @@
+---
+/*
+ * Salma of the day: a random Salma pic that rotates daily.
+ *
+ * Drop photos into src/assets/salma/ (jpg/png/webp/avif). The filename
+ * becomes the caption (underscores/dashes -> spaces). Every image is
+ * optimized at build time; the browser picks today's one from the date in
+ * Montpellier, so it rotates at local midnight with no rebuild needed.
+ */
+import { getImage } from 'astro:assets';
+import { HOME_TIMEZONE } from '../../consts';
+
+const modules = import.meta.glob<{ default: ImageMetadata }>(
+  '../../assets/salma/*.{jpg,jpeg,png,webp,avif,JPG,JPEG,PNG,WEBP}',
+  { eager: true },
+);
+
+const pics = await Promise.all(
+  Object.entries(modules)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(async ([path, mod]) => {
+      const img = await getImage({ src: mod.default, width: 640, format: 'webp', quality: 78 });
+      const name = path.split('/').pop()!.replace(/\.[^.]+$/, '');
+      return {
+        src: img.src,
+        w: img.attributes.width ?? 640,
+        h: img.attributes.height ?? 640,
+        caption: name.replace(/[_-]+/g, ' ').trim(),
+      };
+    }),
+);
+const first = pics[0];
+---
+
+<figure class="lw salma" data-salma={JSON.stringify(pics)} data-tz={HOME_TIMEZONE}>
+  <div class="lw-head">
+    <span class="lw-who" data-i18n>salma of the day</span>
+    <span class="lw-right lw-mono salma-count"></span>
+  </div>
+  {first ? (
+    <>
+      <div class="salma-frame">
+        <img
+          class="salma-img"
+          src={first.src}
+          width={first.w}
+          height={first.h}
+          alt={`Salma the cat: ${first.caption}`}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+      <figcaption class="lw-sub salma-cap">{first.caption}</figcaption>
+    </>
+  ) : (
+    <p class="lw-muted" data-i18n>no salma pics yet :(</p>
+  )}
+</figure>
+
+<style>
+  .salma {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .salma-frame {
+    aspect-ratio: 4 / 3;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--color-border);
+    outline: 1px solid color-mix(in oklab, var(--color-text) 8%, transparent);
+    outline-offset: -1px;
+  }
+  .salma-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.35s ease, transform 0.5s ease;
+  }
+  .salma-img.swapping {
+    opacity: 0;
+  }
+  .salma:hover .salma-img {
+    transform: scale(1.03);
+  }
+  .salma-cap {
+    margin-top: 0.45rem;
+    text-transform: lowercase;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .salma-img { transition: none; }
+    .salma:hover .salma-img { transform: none; }
+  }
+</style>
+
+<script>
+  type Pic = { src: string; w: number; h: number; caption: string };
+
+  // Day number in the given timezone, so the pick flips at local midnight.
+  function dayIndex(tz: string): number {
+    const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date());
+    return Math.floor(Date.parse(`${ymd}T00:00:00Z`) / 864e5);
+  }
+
+  // Shuffled-per-cycle order: every pic shows once before any repeats, and
+  // each cycle gets a different random-looking order.
+  function pickFor(day: number, n: number): number {
+    const cycle = Math.floor(day / n);
+    const order = Array.from({ length: n }, (_, i) => i);
+    let seed = (cycle * 2654435761) >>> 0;
+    const rand = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9) >>> 0) / 2 ** 32);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order[day % n];
+  }
+
+  function initSalma() {
+    document.querySelectorAll<HTMLElement>('.salma[data-salma]').forEach((el) => {
+      const pics: Pic[] = JSON.parse(el.dataset.salma || '[]');
+      const img = el.querySelector<HTMLImageElement>('.salma-img');
+      if (!pics.length || !img) return;
+      const i = pickFor(dayIndex(el.dataset.tz || 'Europe/Paris'), pics.length);
+      const pic = pics[i];
+      const show = () => img.classList.remove('swapping');
+      if (img.getAttribute('src') !== pic.src) {
+        img.classList.add('swapping');
+        img.src = pic.src;
+        img.width = pic.w;
+        img.height = pic.h;
+      }
+      img.alt = `Salma the cat: ${pic.caption}`;
+      if (img.complete && img.naturalWidth) show();
+      else img.addEventListener('load', show, { once: true });
+      const cap = el.querySelector('.salma-cap');
+      if (cap) cap.textContent = pic.caption;
+      const count = el.querySelector('.salma-count');
+      if (count) count.textContent = `#${i + 1}/${pics.length}`;
+    });
+  }
+
+  document.addEventListener('astro:page-load', initSalma);
+</script>

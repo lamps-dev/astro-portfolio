@@ -1,0 +1,96 @@
+---
+/*
+ * Old-school hit counter for the bottom of the homepage. Counts once per
+ * browser session (sessionStorage) so refreshing doesn't pad the number.
+ * Backed by /api/visits, which stores a single integer, nothing per-visitor.
+ */
+---
+
+<div class="visits" aria-live="polite">
+  <span class="v-label" data-i18n>you are visitor</span>
+  <span class="v-odo" aria-hidden="true">000000</span>
+  <span class="v-sr sr-only"></span>
+</div>
+
+<style>
+  .visits {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin: 1.25rem auto 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    text-transform: lowercase;
+  }
+  .v-odo {
+    display: inline-flex;
+    padding: 0.2rem 0.35rem;
+    gap: 2px;
+    border-radius: 6px;
+    background: oklch(16% 0.01 280);
+    border: 1px solid var(--color-border);
+    letter-spacing: 0;
+  }
+  .v-odo :global(b) {
+    display: inline-block;
+    min-width: 1.05ch;
+    padding: 0.05rem 0.18rem;
+    border-radius: 3px;
+    background: linear-gradient(180deg, oklch(26% 0.01 280) 0 49%, oklch(20% 0.01 280) 51% 100%);
+    color: oklch(85% 0.17 150);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 6px oklch(80% 0.2 150 / 0.6);
+  }
+  .v-odo.loading :global(b) {
+    color: oklch(50% 0.05 150);
+    text-shadow: none;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  function render(el: HTMLElement, n: number | null) {
+    const str = n === null ? '------' : String(n).padStart(6, '0');
+    el.innerHTML = str.split('').map((c) => `<b>${c}</b>`).join('');
+  }
+
+  async function initVisits() {
+    const root = document.querySelector<HTMLElement>('.visits');
+    const odo = root?.querySelector<HTMLElement>('.v-odo');
+    if (!root || !odo || root.dataset.bound) return;
+    root.dataset.bound = '1';
+    odo.classList.add('loading');
+    render(odo, null);
+
+    let counted = false;
+    try { counted = sessionStorage.getItem('lamp_visit_counted') === '1'; } catch {}
+
+    try {
+      const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', cache: 'no-store' });
+      const data = await res.json();
+      if (!data?.ok) throw new Error(data?.error);
+      try { sessionStorage.setItem('lamp_visit_counted', '1'); } catch {}
+      odo.classList.remove('loading');
+      render(odo, data.count);
+      const sr = root.querySelector('.v-sr');
+      if (sr) sr.textContent = `#${data.count}`;
+    } catch {
+      root.hidden = true;
+    }
+  }
+
+  document.addEventListener('astro:page-load', initVisits);
+</script>

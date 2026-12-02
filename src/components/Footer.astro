@@ -1,5 +1,12 @@
 ---
 import SocialLinks from './SocialLinks.astro';
+import VisitorCounter from './VisitorCounter.astro';
+
+interface Props {
+  /** Show the hit counter under the footer row (homepage only). */
+  showVisits?: boolean;
+}
+const { showVisits = false } = Astro.props;
 const year = new Date().getFullYear();
 ---
 
@@ -8,6 +15,7 @@ const year = new Date().getFullYear();
     <p class="copy">&copy; {year} <span data-i18n>lamp. Rewritten and built with Astro.</span></p>
     <SocialLinks size={18} />
   </div>
+  {showVisits && <VisitorCounter />}
 </footer>
 
 <style>
