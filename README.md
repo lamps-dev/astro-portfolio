@@ -7,7 +7,7 @@ Welcome, to, well, my new portfolio, built with Astro (blog template)! (and vibe
 Live at [lamps-dev.dev](https://lamps-dev.dev) :3
 
 > [!WARNING]
-> This portfolio will disappear from lamps-dev.dev in February 2027. [Here's why](https://lamps-dev.dev/blog/portfolio-sunset/).
+> This portfolio will disappear from lamps-dev.dev in February 2028. [Here's why](https://lamps-dev.dev/blog/portfolio-sunset/).
 
 ___
 
