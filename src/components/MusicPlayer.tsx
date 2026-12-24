@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Pause, Play, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { AudioWaveform, Pause, Play, Shuffle, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useT } from '../i18n/react';
+import type { Milkdrop } from '../lib/milkdrop';
 
 // `start` maps a filename to the second it should begin at. Entries ending
 // in `.disabled` are skipped, matching the renamed file on disk.
@@ -58,6 +59,16 @@ export default function MusicPlayer() {
   // 0 and the thumbnail collapses exactly like a coverless mp3.
   const [hasVideo, setHasVideo] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  // Milkdrop visualizer: a live thumbnail that opens into a popup.
+  const vizThumbRef = useRef<HTMLSpanElement | null>(null);
+  const vizStageRef = useRef<HTMLDivElement | null>(null);
+  const vizDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [viz, setViz] = useState<Milkdrop | null>(null);
+  const [vizOpen, setVizOpen] = useState(false);
+  const [vizFailed, setVizFailed] = useState(false);
+  const [preset, setPreset] = useState('');
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   // Muting is purely a function of the slider being at 0 — dragging down to
   // 0% mutes, raising it again unmutes.
@@ -88,11 +99,71 @@ export default function MusicPlayer() {
 
   // Keep the media element's volume in sync with the slider. `current` is a
   // dependency so the volume is (re)applied when the element first mounts —
-  // otherwise it would play at the browser default of 100%.
+  // otherwise it would play at the browser default of 100%. Once the
+  // visualizer is up it owns the volume, since the audio runs through it.
   useEffect(() => {
     const media = mediaRef.current;
-    if (media) media.volume = volume;
-  }, [volume, current]);
+    if (!media) return;
+    if (viz) {
+      viz.attach(media);
+      viz.setVolume(volume);
+    } else {
+      media.volume = volume;
+    }
+  }, [volume, current, viz]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  // Load the visualizer only once there's music to visualize. With reduced
+  // motion the thumbnail stays a plain icon, so it can wait for the popup.
+  const vizWanted = vizOpen || (hasPlayed && !reducedMotion);
+  useEffect(() => {
+    if (!vizWanted || viz || vizFailed) return;
+    let cancelled = false;
+    const fail = () => {
+      setVizFailed(true);
+      setVizOpen(false);
+    };
+    import('../lib/milkdrop')
+      .then(({ Milkdrop }) => {
+        if (!cancelled) setViz(new Milkdrop({ onPreset: setPreset, onLost: fail }));
+      })
+      .catch(() => {
+        // No WebGL2, or the chunk didn't load: the player works without it.
+        if (!cancelled) fail();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vizWanted, viz, vizFailed]);
+
+  useEffect(() => () => viz?.destroy(), [viz]);
+
+  // Open/close the popup, then hand the one canvas to whichever box is showing.
+  // The order matters: a closed <dialog> has no size to render at.
+  useEffect(() => {
+    const dialog = vizDialogRef.current;
+    if (vizOpen && !dialog?.open) dialog?.showModal();
+    else if (!vizOpen && dialog?.open) dialog.close();
+    viz?.mount(vizOpen ? vizStageRef.current : reducedMotion ? null : vizThumbRef.current);
+  }, [viz, vizOpen, reducedMotion]);
+
+  useEffect(() => {
+    viz?.setRunning(!vizFailed && (vizOpen || (playing && !reducedMotion)));
+  }, [viz, vizFailed, vizOpen, playing, reducedMotion]);
+
+  // The player persists across page navigations; an open modal shouldn't.
+  useEffect(() => {
+    const close = () => setVizOpen(false);
+    document.addEventListener('astro:before-swap', close);
+    return () => document.removeEventListener('astro:before-swap', close);
+  }, []);
 
   // Reset cover state whenever the track changes so the new track's art is
   // attempted afresh (and any open fullscreen view is closed).
@@ -215,7 +286,10 @@ export default function MusicPlayer() {
   const mediaProps = {
     src,
     preload: 'auto' as const,
-    onPlay: () => setPlaying(true),
+    onPlay: () => {
+      setPlaying(true);
+      setHasPlayed(true);
+    },
     onPause: () => setPlaying(false),
     onEnded: next,
     onTimeUpdate,
@@ -252,6 +326,18 @@ export default function MusicPlayer() {
           />
         )}
       </button>
+      {hasPlayed && !vizFailed && (
+        <button
+          type="button"
+          className="mp-cover mp-viz is-visible"
+          onClick={() => setVizOpen(true)}
+          aria-label={t('open visualizer')}
+          title={t('open visualizer')}
+        >
+          <AudioWaveform size={14} aria-hidden="true" />
+          <span className="mp-viz-canvas" ref={vizThumbRef} />
+        </button>
+      )}
       {!isVideo && <audio ref={setMedia} {...mediaProps} />}
       <button
         className="mp-btn"
@@ -347,6 +433,39 @@ export default function MusicPlayer() {
           </div>,
           document.body,
         )}
+      {/* A native modal <dialog> sits in the top layer, so unlike the overlay
+          above it isn't trapped by the pill and needs no portal. */}
+      <dialog
+        ref={vizDialogRef}
+        className="mp-viz-dialog"
+        aria-label={t('music visualizer')}
+        onClose={() => setVizOpen(false)}
+        onClick={(e) => e.target === e.currentTarget && setVizOpen(false)}
+      >
+        <div className="mp-viz-body">
+          <button
+            type="button"
+            className="mp-cover-close"
+            onClick={() => setVizOpen(false)}
+            aria-label={t('close')}
+          >
+            &times;
+          </button>
+          <div className="mp-viz-stage" ref={vizStageRef} />
+          <div className="mp-viz-bar">
+            <div className="mp-viz-names">
+              <span>{trackName}</span>
+              <span className="mp-viz-preset" title={preset}>
+                {preset && t('preset: {name}', { name: preset })}
+              </span>
+            </div>
+            <button type="button" className="mp-viz-next" onClick={() => viz?.nextPreset()}>
+              <Shuffle size={14} aria-hidden="true" />
+              {t('next preset')}
+            </button>
+          </div>
+        </div>
+      </dialog>
       <style>{`
         .music-player {
           position: fixed;
@@ -364,7 +483,7 @@ export default function MusicPlayer() {
           font-family: var(--font-mono);
           font-size: 0.7rem;
           color: var(--color-muted);
-          max-width: 280px;
+          max-width: 316px;
         }
         .music-player.blocked::after {
           content: var(--mp-click-play, 'click play');
@@ -409,6 +528,96 @@ export default function MusicPlayer() {
         .mp-cover video {
           background: var(--color-border);
           pointer-events: none;
+        }
+        /* Visualizer thumbnail: the icon shows until the canvas covers it. */
+        .mp-viz {
+          position: relative;
+          display: grid;
+          place-items: center;
+          background: #000;
+          color: #fff;
+        }
+        .mp-viz-canvas {
+          position: absolute;
+          inset: 0;
+        }
+        .mp-viz-canvas canvas,
+        .mp-viz-stage canvas {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
+        .mp-viz-dialog {
+          width: min(92vw, 960px, 75vh * 16 / 9);
+          max-width: none;
+          max-height: none;
+          margin: auto;
+          padding: 0;
+          border: none;
+          overflow: visible;
+          background: none;
+          color: #fff;
+          font-size: 0.8rem;
+        }
+        .mp-viz-dialog[open] {
+          animation: mp-fade 0.18s ease-out;
+        }
+        .mp-viz-dialog::backdrop {
+          background: rgba(0, 0, 0, 0.78);
+          backdrop-filter: blur(4px);
+        }
+        .mp-viz-body {
+          position: relative;
+        }
+        .mp-viz-body .mp-cover-close {
+          z-index: 1;
+        }
+        .mp-viz-stage {
+          aspect-ratio: 16 / 9;
+          overflow: hidden;
+          border-radius: 12px;
+          background: #000;
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .mp-viz-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          margin-top: 0.75rem;
+        }
+        .mp-viz-names {
+          display: flex;
+          flex-direction: column;
+          gap: 0.2rem;
+          min-width: 0;
+        }
+        .mp-viz-names span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .mp-viz-preset {
+          color: rgba(255, 255, 255, 0.7);
+          font-size: 0.7rem;
+        }
+        .mp-viz-next {
+          flex: 0 0 auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          min-height: 2.25rem;
+          padding: 0 0.9rem;
+          border: 1px solid var(--color-border);
+          border-radius: 999px;
+          background: var(--color-bg);
+          color: var(--color-text);
+          font: inherit;
+          cursor: pointer;
+          transition: border-color 0.2s;
+        }
+        .mp-viz-next:hover {
+          border-color: var(--color-accent);
         }
         .mp-cover-overlay {
           position: fixed;
@@ -470,7 +679,7 @@ export default function MusicPlayer() {
           transform: scale(1.05);
         }
         @media (prefers-reduced-motion: reduce) {
-          .mp-cover, .mp-cover-overlay, .mp-cover-close { transition: none; animation: none; }
+          .mp-cover, .mp-cover-overlay, .mp-cover-close, .mp-viz-dialog[open], .mp-viz-next { transition: none; animation: none; }
         }
         .mp-btn {
           background: none;
