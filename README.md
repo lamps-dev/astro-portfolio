@@ -242,4 +242,4 @@ ___
 
 [^1]: If you are crazy enough, Termux for Android and iPhone (I think) exists and you can try building it on there, their package manager (``pkg``) certainly has ``Git``.
 
--# This README was rewritten with Claude to actually document everything my portfolio does, because I kept adding features and never updating this file. The site is still mine, the silliness is still mine, I just needed help writing it all down. :3
+<sub>This README was rewritten with Claude to actually document everything my portfolio does, because I kept adding features and never updating this file. The site is AI vibe coded lol but the silliness is still mine, I just needed help writing it all down. :3</sub>
