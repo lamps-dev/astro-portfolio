@@ -26,6 +26,8 @@
     "@types/react-dom": "^19.2.3",
     "astro": "^6.1.10",
     "astro-icon": "^1.1.5",
+    "butterchurn": "2.6.7",
+    "butterchurn-presets": "2.4.7",
     "lucide-react": "^1.14.0",
     "music-metadata": "^11.14.0",
     "react": "^19.2.5",
