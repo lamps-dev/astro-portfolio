@@ -6,6 +6,9 @@ Welcome, to, well, my new portfolio, built with Astro (blog template)! (and vibe
 
 Live at [lamps-dev.dev](https://lamps-dev.dev) :3
 
+> [!WARNING]
+> This portfolio will disappear from lamps-dev.dev in February 2028. [Here's why](https://lamps-dev.dev/blog/portfolio-sunset/).
+
 ___
 
 ## What this thing actually is
@@ -28,8 +31,8 @@ ___
 
 | page | what's on it |
 | --- | --- |
-| `/` | Big animated mesh gradient hero (it's a shader, it's pretty) + my featured projects. |
-| `/projects` | Every project I've made, including the dead ones, rip. Comes from `src/data/projects.ts`. |
+| `/` | Big animated mesh gradient hero (it's a shader, it's pretty, and it [works without WebGL too](#the-blobs)) + my featured projects. |
+| `/projects` | Every project I've made, including the dead ones, rip. Cards can have links and image/video demos. Comes from `src/data/projects.ts`. |
 | `/gallery` | Folders of photos. Hover to peek, click to open, click an image for a lightbox. Has proper view transitions between the index and a folder. |
 | `/youtube` | My channel's uploads, filterable by streams/videos/shorts, with a live banner when I'm actually streaming, and comments in the lightbox. |
 | `/about` | Me. I'm 13 and I live in France. |
@@ -92,6 +95,43 @@ It survives page navigations thanks to `transition:persist`, so the song keeps p
 That route is genuinely my favourite bit of jank in here: on Vercel the mp3s are static CDN files and are **not** in the function's filesystem, so it can't just read them off disk. Instead it fetches the song from its own public URL and stream-parses only the first few bytes to get to the cover, then cancels the download. It does not download a whole 8MB song to show you a 300px square. :3
 
 The playlist can also hold mp4s, which play through a `<video>` instead — for those the cover **is** the video: it plays in the little 30px square and goes fullscreen when you click it. (The fullscreen copy is a second muted `<video>` shadowing the real one, because React can't move a playing element into a portal without remounting it, and remounting means a gap in the audio.) Either way, a track with nothing to show — an mp3 with no embedded art, an mp4 with no picture track — just collapses the thumbnail and carries on.
+
+### The MilkDrop visualizer
+
+Remember the trippy visuals in Winamp and Windows Media Player? There's a tiny live one next to the cover art, reacting to whatever's playing. Click it and it pops up big, with a button to skip to the next preset (they also change by themselves every 25 seconds).
+
+It's [butterchurn](https://github.com/jberg/butterchurn), aka. MilkDrop rewritten for WebGL, with 29 community presets. The weird names like "flexi - bouncing balls" are the presets, not songs. I also got confused.
+
+The code is in `src/lib/milkdrop.ts`, and it tries to be nice to your computer:
+
+- The ~390KB of JS only loads once music is actually playing.
+- There's only **one** canvas, which physically moves between the thumbnail and the popup, so it's the same visual in both and never two running at once.
+- It stops drawing when the music is paused.
+- If you have reduced motion on, the thumbnail is just an icon until you click it.
+- No WebGL2? The thumbnail disappears and the music plays like normal.
+
+___
+
+## The blobs
+
+The homepage background is the mesh gradient shader from [Paper](https://github.com/paper-design/shaders). If WebGL2 is missing, the shader won't start, or the GPU gives up halfway, `MeshGradientHero.tsx` swaps to `src/lib/mesh-gradient-2d.ts`.
+
+That's the same shader maths, but in plain JS on the CPU. It draws at 96px wide and gets stretched to full size, which sounds awful, except it's all blur anyway so you can't tell. It runs at 30fps max, stops when you scroll past it, and stays still if you have reduced motion on.
+
+___
+
+## Translations
+
+The site is in English and French, with a language picker in the navbar. The French is generated ahead of time and saved in `src/i18n/translations/fr.json`, because translating live is slow. Anything missing from that file gets translated on the spot through `/api/translate`, which tries DeepL, then Google Cloud Translation, then Google's keyless endpoint.
+
+After adding or changing text, run this and commit the JSON:
+
+```sh
+pnpm translate                # builds the site, then translates whatever is new
+pnpm translate --skip-build   # same, but reuses the last build
+```
+
+In `.astro` files, put `data-i18n` on the element. In React components, use `t('...')` from `useT()`.
 
 ___
 
@@ -176,6 +216,8 @@ All of these are optional. Missing one just means that widget quietly says it's 
 | `YT_NOW_SECRET` | the bearer token yt-scrobbler uses to POST to `/api/yt-now` |
 | `LISTENBRAINZ_TOKEN` | optional, the now playing widget works without it, a token just raises the rate limit |
 | `LMPBOT_API_KEY` | sent to LmpBot's stats endpoint for the bot status widget |
+| `DEEPL_API_KEY` | optional, first choice for translations |
+| `GOOGLE_TRANSLATE_API_KEY` | optional, second choice for translations. Without either key it uses Google's keyless endpoint |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | optional, the twitch badge falls back to decapi.me (keyless) without them |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | optional Upstash Redis for the visitor counter (or `UPSTASH_REDIS_REST_URL` / `_TOKEN`), falls back to a free keyless counter |
 
@@ -228,18 +270,23 @@ src/
   components/     the UI bits (.astro for static, .tsx for the interactive ones)
   content/blog/   the blog posts
   data/           projects, uses, now, gallery config
+  i18n/           translation code + the pre-translated French
   layouts/        BaseLayout, BlogPost, Legal
-  lib/            youtube helpers, gallery resolver, the two remark plugins
+  lib/            youtube helpers, gallery resolver, the two remark plugins,
+                  the visualizer, the no-WebGL blobs
   pages/          every route, including api/
   styles/         global.css
+  types/          types for packages that don't ship any
   consts.ts       site-wide config
 public/
   files/assets/   the songs and videos
   lampconsent.js  my cookie consent script
+scripts/
+  translate.mjs   the pre-translation script
 ```
 
 ___
 
 [^1]: If you are crazy enough, Termux for Android and iPhone (I think) exists and you can try building it on there, their package manager (``pkg``) certainly has ``Git``.
 
--# This README was rewritten with Claude to actually document everything my portfolio does, because I kept adding features and never updating this file. The site is still mine, the silliness is still mine, I just needed help writing it all down. :3
+<sub>This README was rewritten with Claude to actually document everything my portfolio does, because I kept adding features and never updating this file. The site is AI vibe coded lol but the silliness is still mine, I just needed help writing it all down. :3</sub>
