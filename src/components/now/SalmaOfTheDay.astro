@@ -6,6 +6,9 @@
  * becomes the caption (underscores/dashes -> spaces). Every image is
  * optimized at build time; the browser picks today's one from the date in
  * Montpellier, so it rotates at local midnight with no rebuild needed.
+ *
+ * She can also be petted (the button, or the pic itself). /api/pets keeps the
+ * total for everyone.
  */
 import { getImage } from 'astro:assets';
 import { HOME_TIMEZONE } from '../../consts';
@@ -51,6 +54,10 @@ const first = pics[0];
         />
       </div>
       <figcaption class="lw-sub salma-cap">{first.caption}</figcaption>
+      <div class="salma-pet">
+        <button type="button" class="salma-btn"><span aria-hidden="true">🐾</span> <span data-i18n>pet salma</span></button>
+        <span class="lw-mono salma-total" hidden><span data-i18n>total pets:</span> <b></b></span>
+      </div>
     </>
   ) : (
     <p class="lw-muted" data-i18n>no salma pics yet :(</p>
@@ -63,7 +70,42 @@ const first = pics[0];
     display: flex;
     flex-direction: column;
   }
+  .salma-pet {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+  }
+  .salma-btn {
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    transition: border-color 0.2s, scale 0.1s;
+  }
+  .salma-btn:hover {
+    border-color: var(--color-accent);
+  }
+  .salma-btn:active {
+    scale: 0.95;
+  }
+  .salma-total b {
+    color: var(--color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
   .salma-frame {
+    position: relative;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
     aspect-ratio: 4 / 3;
     border-radius: 9px;
     overflow: hidden;
@@ -89,7 +131,7 @@ const first = pics[0];
     text-transform: lowercase;
   }
   @media (prefers-reduced-motion: reduce) {
-    .salma-img { transition: none; }
+    .salma-img, .salma-btn { transition: none; }
     .salma:hover .salma-img { transform: none; }
   }
 </style>
@@ -142,7 +184,134 @@ const first = pics[0];
     });
   }
 
-  document.addEventListener('astro:page-load', initSalma);
+  /* ---- Petting ---- */
+
+  // Matches the limits in /api/pets: 4 pets a second, sent 10 at a time.
+  const PET_COOLDOWN_MS = 250;
+  const FLUSH_MS = 2500;
+  const MAX_BATCH = 10;
+
+  let total: number | null = null; // what the server last said
+  let unsent = 0;
+  let sending = 0;
+  let lastPet = 0;
+  let flushTimer: number | undefined;
+
+  function showTotal() {
+    const el = document.querySelector<HTMLElement>('.salma-total');
+    const b = el?.querySelector('b');
+    if (!el || !b || total === null) return;
+    b.textContent = (total + sending + unsent).toLocaleString();
+    el.hidden = false;
+  }
+
+  async function sendPets(pets: number) {
+    unsent -= pets;
+    sending += pets;
+    try {
+      // keepalive lets the last few pets land even if the tab is closing.
+      const res = await fetch('/api/pets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pets }),
+        keepalive: true,
+      });
+      const data = await res.json();
+      // Someone else's older answer may be in flight, so never count down.
+      if (data?.ok) total = Math.max(total ?? 0, data.count);
+    } catch {
+      // Lost pets. Salma still felt them.
+    }
+    sending -= pets;
+    showTotal();
+  }
+
+  async function readTotal() {
+    try {
+      const data = await (await fetch('/api/pets', { cache: 'no-store' })).json();
+      if (data?.ok) total = Math.max(total ?? 0, data.count);
+    } catch {
+      // No total to show, but she can still be petted.
+    }
+    showTotal();
+  }
+
+  // Reads and sends take turns. A read that overlapped a send could already
+  // include those pets, and they'd be counted twice.
+  let queue = Promise.resolve();
+
+  function scheduleFlush() {
+    flushTimer ??= window.setTimeout(() => {
+      queue = queue.then(async () => {
+        flushTimer = undefined;
+        if (unsent) await sendPets(Math.min(unsent, MAX_BATCH));
+        if (unsent) scheduleFlush();
+      });
+    }, FLUSH_MS);
+  }
+
+  // The page is going away, so send everything now instead of taking turns.
+  function flushOnExit() {
+    while (unsent) sendPets(Math.min(unsent, MAX_BATCH));
+  }
+
+  function pet(frame: HTMLElement, x: number, y: number) {
+    const now = performance.now();
+    if (now - lastPet < PET_COOLDOWN_MS) return;
+    lastPet = now;
+    unsent++;
+    showTotal();
+    scheduleFlush();
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const heart = document.createElement('span');
+    heart.textContent = '❤️';
+    heart.setAttribute('aria-hidden', 'true');
+    heart.style.cssText = `position:absolute;left:${x}px;top:${y}px;font-size:1.5rem;pointer-events:none;translate:-50% -50%`;
+    frame.append(heart);
+    const drift = Math.random() * 50 - 25;
+    heart
+      .animate(
+        still
+          ? [{ opacity: 1 }, { opacity: 0 }]
+          : [
+              { opacity: 1, transform: 'scale(0.5)' },
+              { opacity: 1, transform: `translate(${drift / 2}px, -35px) scale(1.15)`, offset: 0.4 },
+              { opacity: 0, transform: `translate(${drift}px, -90px)` },
+            ],
+        { duration: 900, easing: 'ease-out' },
+      )
+      .finished.catch(() => {})
+      .then(() => heart.remove());
+    if (!still) {
+      frame.querySelector('img')?.animate(
+        [{ rotate: '0deg' }, { rotate: '-1.5deg', scale: 1.04 }, { rotate: '1.5deg', scale: 1.04 }, { rotate: '0deg' }],
+        { duration: 240 },
+      );
+    }
+  }
+
+  function initPetting() {
+    const frame = document.querySelector<HTMLElement>('.salma-frame');
+    const button = document.querySelector<HTMLElement>('.salma-btn');
+    if (!frame || !button || button.dataset.bound) return;
+    button.dataset.bound = '1';
+    frame.addEventListener('click', (e) => {
+      const box = frame.getBoundingClientRect();
+      pet(frame, e.clientX - box.left, e.clientY - box.top);
+    });
+    button.addEventListener('click', () => {
+      pet(frame, frame.clientWidth * (0.3 + Math.random() * 0.4), frame.clientHeight * (0.5 + Math.random() * 0.3));
+    });
+    showTotal();
+    queue = queue.then(readTotal);
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    initSalma();
+    initPetting();
+  });
+  window.addEventListener('pagehide', flushOnExit);
 
   // Flip to the new pic at Montpellier midnight even if /now stays open.
   // Bound once; it re-queries the DOM, so it's a no-op on other pages.

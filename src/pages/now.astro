@@ -9,6 +9,8 @@ import NowPlaying from '../components/now/NowPlaying.tsx';
 import TwitchLive from '../components/now/TwitchLive.tsx';
 import BotStatus from '../components/now/BotStatus.tsx';
 import SubCounter from '../components/now/SubCounter.tsx';
+import LatestPosts from '../components/now/LatestPosts.tsx';
+import GithubStreak from '../components/now/GithubStreak.tsx';
 import SalmaOfTheDay from '../components/now/SalmaOfTheDay.astro';
 import { Icon } from 'astro-icon/components';
 import { now } from '../data/now';
@@ -50,6 +52,12 @@ const elsewhere = [
       <SubCounter client:visible />
       <BotStatus client:visible />
     </div>
+  </div>
+
+  <SectionHeading level="h3" eyebrow="feed">Posts &amp; commits</SectionHeading>
+  <div class="widgets">
+    <LatestPosts client:visible />
+    <div class="full"><GithubStreak client:visible /></div>
   </div>
 
   <div class="lists">
@@ -132,6 +140,10 @@ const elsewhere = [
     .widgets-stats {
       grid-template-columns: 1fr 1fr;
     }
+  }
+  .full {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
   .stack {
     display: grid;

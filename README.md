@@ -68,8 +68,10 @@ If I haven't saved a file in 5 minutes it stops saying I'm active, because readi
 - **Local time** (`now/LocalTime.tsx`): clock in Montpellier plus a "probably awake / probably asleep" guess. No API, just maths.
 - **Twitch badge** (`now/TwitchLive.tsx` -> `/api/twitch`): purple and glowing when I'm live, grey when not.
 - **Now playing** (`now/NowPlaying.tsx` -> `/api/now-playing`): what I'm listening to on [ListenBrainz](https://listenbrainz.org) (free, no API key). Album art comes from the Cover Art Archive.
-- **Salma of the day** (`now/SalmaOfTheDay.astro`): drop pics in `src/assets/salma/`, the filename is the caption. Every pic shows once before any repeat, and it flips at midnight Montpellier time without a rebuild.
+- **Salma of the day** (`now/SalmaOfTheDay.astro`): drop pics in `src/assets/salma/`, the filename is the caption. Every pic shows once before any repeat, and it flips at midnight Montpellier time without a rebuild. You can also **pet her** (`/api/pets`), and the total is shared between everyone. Clicks get sent in batches of up to 10, with a rate limit so nobody scripts a billion pets.
 - **YouTube subs** (`now/SubCounter.tsx` -> `/api/youtube/subs`): odometer counter. Milestones start at 300 and go every 100 (`SUB_MILESTONE_*` in `consts.ts`), crossing one makes it go brrr.
+- **Latest posts** (`now/LatestPosts.tsx` -> `/api/posts`): my newest Mastodon and Bluesky post, no API keys. It skips replies and reposts, and reads the accounts from `SOCIAL_LINKS` in `consts.ts`.
+- **GitHub streak** (`now/GithubStreak.tsx` -> `/api/contributions`): days in a row + the green squares, except they're not green. Uses `GITHUB_TOKEN` if there is one, otherwise it reads the calendar off my public GitHub profile page.
 - **LmpBot status** (`now/BotStatus.tsx` -> `/api/lmpbot`): proxies the bot's own stats endpoint with `LMPBOT_API_KEY`. The response shape it expects is documented at the top of `src/pages/api/lmpbot.ts`.
 
 There's also a visitor counter at the bottom of the homepage, an optional [oneko](https://github.com/adryd325/oneko.js) cat (cat button next to the theme toggle, off by default), and an easter egg somewhere. Not telling.
@@ -212,14 +214,14 @@ All of these are optional. Missing one just means that widget quietly says it's 
 | --- | --- |
 | `WAKATIME_API_KEY` | the coding activity widget |
 | `YOUTUBE_API_KEY` | the /youtube page and its comments |
-| `GITHUB_TOKEN` | changelog rate limit, works without it, just slower |
+| `GITHUB_TOKEN` | changelog rate limit + the GitHub streak widget, both work without it |
 | `YT_NOW_SECRET` | the bearer token yt-scrobbler uses to POST to `/api/yt-now` |
 | `LISTENBRAINZ_TOKEN` | optional, the now playing widget works without it, a token just raises the rate limit |
 | `LMPBOT_API_KEY` | sent to LmpBot's stats endpoint for the bot status widget |
 | `DEEPL_API_KEY` | optional, first choice for translations |
 | `GOOGLE_TRANSLATE_API_KEY` | optional, second choice for translations. Without either key it uses Google's keyless endpoint |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | optional, the twitch badge falls back to decapi.me (keyless) without them |
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | optional Upstash Redis for the visitor counter (or `UPSTASH_REDIS_REST_URL` / `_TOKEN`), falls back to a free keyless counter |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | optional Upstash Redis for the visitor counter and Salma's pets (or `UPSTASH_REDIS_REST_URL` / `_TOKEN`), falls back to a free keyless counter |
 
 None of them are prefixed with `PUBLIC_`, so none of them ever reach the browser. They're read at request time (`process.env` on Vercel, `import.meta.env` for local `astro dev`), so changing one in the Vercel dashboard doesn't need a rebuild.
 
