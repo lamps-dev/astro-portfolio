@@ -205,18 +205,15 @@ const first = pics[0];
     el.hidden = false;
   }
 
-  async function flushPets() {
-    window.clearTimeout(flushTimer);
-    flushTimer = undefined;
-    if (sending || !unsent) return;
-    sending = Math.min(unsent, MAX_BATCH);
-    unsent -= sending;
+  async function sendPets(pets: number) {
+    unsent -= pets;
+    sending += pets;
     try {
       // keepalive lets the last few pets land even if the tab is closing.
       const res = await fetch('/api/pets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pets: sending }),
+        body: JSON.stringify({ pets }),
         keepalive: true,
       });
       const data = await res.json();
@@ -225,9 +222,37 @@ const first = pics[0];
     } catch {
       // Lost pets. Salma still felt them.
     }
-    sending = 0;
+    sending -= pets;
     showTotal();
-    if (unsent) flushTimer = window.setTimeout(flushPets, FLUSH_MS);
+  }
+
+  async function readTotal() {
+    try {
+      const data = await (await fetch('/api/pets', { cache: 'no-store' })).json();
+      if (data?.ok) total = Math.max(total ?? 0, data.count);
+    } catch {
+      // No total to show, but she can still be petted.
+    }
+    showTotal();
+  }
+
+  // Reads and sends take turns. A read that overlapped a send could already
+  // include those pets, and they'd be counted twice.
+  let queue = Promise.resolve();
+
+  function scheduleFlush() {
+    flushTimer ??= window.setTimeout(() => {
+      queue = queue.then(async () => {
+        flushTimer = undefined;
+        if (unsent) await sendPets(Math.min(unsent, MAX_BATCH));
+        if (unsent) scheduleFlush();
+      });
+    }, FLUSH_MS);
+  }
+
+  // The page is going away, so send everything now instead of taking turns.
+  function flushOnExit() {
+    while (unsent) sendPets(Math.min(unsent, MAX_BATCH));
   }
 
   function pet(frame: HTMLElement, x: number, y: number) {
@@ -236,7 +261,7 @@ const first = pics[0];
     lastPet = now;
     unsent++;
     showTotal();
-    flushTimer ??= window.setTimeout(flushPets, FLUSH_MS);
+    scheduleFlush();
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const heart = document.createElement('span');
@@ -266,7 +291,7 @@ const first = pics[0];
     }
   }
 
-  async function initPetting() {
+  function initPetting() {
     const frame = document.querySelector<HTMLElement>('.salma-frame');
     const button = document.querySelector<HTMLElement>('.salma-btn');
     if (!frame || !button || button.dataset.bound) return;
@@ -278,20 +303,15 @@ const first = pics[0];
     button.addEventListener('click', () => {
       pet(frame, frame.clientWidth * (0.3 + Math.random() * 0.4), frame.clientHeight * (0.5 + Math.random() * 0.3));
     });
-    try {
-      const data = await (await fetch('/api/pets', { cache: 'no-store' })).json();
-      if (data?.ok) total = Math.max(total ?? 0, data.count);
-    } catch {
-      // No total to show, but she can still be petted.
-    }
     showTotal();
+    queue = queue.then(readTotal);
   }
 
   document.addEventListener('astro:page-load', () => {
     initSalma();
     initPetting();
   });
-  window.addEventListener('pagehide', flushPets);
+  window.addEventListener('pagehide', flushOnExit);
 
   // Flip to the new pic at Montpellier midnight even if /now stays open.
   // Bound once; it re-queries the DOM, so it's a no-op on other pages.

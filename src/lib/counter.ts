@@ -50,7 +50,8 @@ export async function counter(name: string, add = 0): Promise<Count> {
       return { ok: true, count: Number(j?.result ?? 0) };
     }
     if (add <= 0) return await abacus('get', name);
-    // Abacus can only go up by one per request.
+    // Abacus can only go up by one per request. If some fail, the count is
+    // still the real total, so it's worth returning.
     const hits = await Promise.all(Array.from({ length: add }, () => abacus('hit', name)));
     const counts = hits.flatMap((h) => (h.ok ? [h.count] : []));
     return counts.length ? { ok: true, count: Math.max(...counts) } : hits[0];

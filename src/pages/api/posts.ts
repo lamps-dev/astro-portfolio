@@ -76,11 +76,18 @@ async function mastodon(): Promise<SocialPost | null> {
 
 async function bluesky(): Promise<SocialPost | null> {
   const handle = new URL(SOCIAL_LINKS.bluesky).pathname.split('/').pop()!;
-  const { feed } = await getJson(
-    `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${handle}&filter=posts_no_replies&limit=30`,
-  );
-  // `reason` marks a repost of something else.
-  const post = feed?.find((item: any) => !item.reason)?.post;
+  let post: any;
+  let cursor = '';
+  // Bluesky can't leave reposts out, so dig through up to 300 entries.
+  for (let page = 0; page < 3 && !post; page++) {
+    const data = await getJson(
+      `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${handle}&filter=posts_no_replies&limit=100${cursor}`,
+    );
+    // `reason` marks a repost of something else.
+    post = data.feed?.find((item: any) => !item.reason)?.post;
+    if (!data.cursor) break;
+    cursor = `&cursor=${encodeURIComponent(data.cursor)}`;
+  }
   if (!post) return null;
   const media = post.embed?.media ?? post.embed;
   return {

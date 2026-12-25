@@ -5,8 +5,10 @@
  *   POST {"pets":n} -> +n (1 to 10), returns the new count
  *
  * The browser saves up clicks and sends them in batches. Only the total is
- * stored. IPs are held in memory for a few seconds to stop someone from
- * scripting a billion pets, and never written anywhere.
+ * stored. IPs are held in memory to stop someone from scripting a billion
+ * pets, and never written anywhere. They're dropped by the first pet after
+ * their window ends, or with the instance (a timer wouldn't fire while Vercel
+ * has it frozen). privacy.md says the same.
  */
 import type { APIRoute } from 'astro';
 import { counter } from '../../lib/counter';

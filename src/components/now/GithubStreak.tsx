@@ -57,12 +57,12 @@ export default function GithubStreak() {
           <div className="gh-map" aria-hidden="true">
             {toWeeks(ok.days).map((week) => (
               <div className="gh-week" key={week[0].date}>
-                {week.map((d, i) => (
+                {week.map((d) => (
                   <span
                     key={d.date}
                     className={`gh-day${streakDates.has(d.date) ? ' in-streak' : ''}`}
                     data-level={d.level}
-                    style={i === 0 ? { gridRowStart: weekday(d.date) + 1 } : undefined}
+                    style={{ gridRowStart: weekday(d.date) + 1 }}
                     title={`${dateFormat.format(new Date(`${d.date}T00:00:00Z`))}: ${d.count}`}
                   />
                 ))}
@@ -82,8 +82,8 @@ export default function GithubStreak() {
           flex: 1 1 0;
           min-width: 0;
           display: grid;
-          grid-template-rows: repeat(7, auto);
-          align-content: start;
+          /* Equal rows, so a partial week still lines up with its weekdays. */
+          grid-template-rows: repeat(7, 1fr);
           gap: 2px;
         }
         .gh-day { aspect-ratio: 1; border-radius: 2px; background: var(--color-border); }
