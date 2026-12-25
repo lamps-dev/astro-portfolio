@@ -34,7 +34,7 @@ export const SOCIAL_LINKS = {
   youtube: 'https://youtube.com/@ilovelampadaire',
   mastodon: 'https://mastodon.social/@lampyt',
   discord: 'https://discord.gg/sZxmbu4ZrG',
-  bluesky: 'https://bsky.app/profile/lamps-dev.bsky.social',
+  bluesky: 'https://bsky.app/profile/lampyt.lamps-dev.dev',
   email: 'mailto:rimit58872@pm.me'
 } as const;
 
