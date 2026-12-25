@@ -46,7 +46,7 @@ The /now page also shows album art for whatever I'm listening to, loaded straigh
 
 The visitor counter on the homepage only stores a single total number, nothing about you. Your browser's session storage remembers you were already counted this visit so refreshing doesn't count you twice, and it's gone when you close the tab.
 
-The "pet salma" button on the /now page works the same way: it only stores the total number of pets. Your IP address is kept in the server's memory so nobody can spam it with a script. It's cleared the next time anyone pets her after about 10 seconds, or when that server shuts down, and it's never saved anywhere.
+The "pet salma" button on the /now page works the same way: it only stores the total number of pets. Your IP address is kept in the server's memory so nobody can spam it with a script. It's gone when that server shuts down at the latest, and it's never saved anywhere.
 
 That's it for the websites. LmpBot uses a few more, listed in [section 10](#10-lmpbot-discord-bot).
 

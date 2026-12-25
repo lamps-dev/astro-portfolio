@@ -8,7 +8,7 @@
  * stored. IPs are held in memory to stop someone from scripting a billion
  * pets, and never written anywhere. They're dropped by the first pet after
  * their window ends, or with the instance (a timer wouldn't fire while Vercel
- * has it frozen). privacy.md says the same.
+ * has it frozen). privacy.md promises the latter at the latest.
  */
 import type { APIRoute } from 'astro';
 import { counter } from '../../lib/counter';
